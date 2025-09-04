@@ -1,0 +1,318 @@
+{% set company_doc = frappe.get_doc("Company", doc.company) %}
+{% set comp_addr = frappe.get_doc("Address", doc.company_address) if doc.company_address else None %}
+{% set ship_addr = frappe.get_doc("Address", doc.shipping_address_name) if doc.shipping_address_name else None %}
+{% set bill_addr = frappe.get_doc("Address", doc.customer_address) if doc.customer_address else None %}
+
+{% set udyam = (company_doc.get("udyam_regn_no")
+            or company_doc.get("custom_udyam_regn_no")
+            or company_doc.get("udyam_registration_no")
+            or "") %}
+{% set cin = (company_doc.get("cin")
+          or company_doc.get("cin_number")
+          or company_doc.get("custom_cin")
+          or "") %}
+{% set company_gstin = (company_doc.get("gstin")
+                     or (comp_addr.get("gstin") if comp_addr else "")
+                     or "") %}
+
+{% set dn_date = "" %}
+{% set vehicle_no = doc.get("vehicle_no") %}
+{% if not vehicle_no or not dn_date %}
+  {% if doc.get("delivery_note") %}
+    {% set dn = frappe.get_doc("Delivery Note", doc.get("delivery_note")) %}
+    {% set dn_date = frappe.utils.formatdate(dn.get("posting_date")) if dn.get("posting_date") else "" %}
+    {% set vehicle_no = vehicle_no or dn.get("vehicle_no") %}
+  {% endif %}
+{% endif %}
+
+{% set destination = (ship_addr.get("city") if ship_addr and ship_addr.get("city") else (bill_addr.get("city") if bill_addr and bill_addr.get("city") else "")) %}
+
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size:9.6px; color:#000; }
+  table { width:100%; border-collapse: collapse; }
+  .main { border:0.8px solid #000; }
+  .main > tbody > tr > td { border:0.8px solid #000; vertical-align: top; padding:0; }
+
+  /* LEFT PART reduced */
+  .left-part { font-size:10px; line-height:1.1; }
+  .left-part .section { border-bottom:1.2px solid #000; padding:3px 5px; }
+  .left-part .title { font-weight:700; }
+
+  /* RIGHT PART */
+  .grid { width:100%; border-collapse: collapse; }
+  .grid td { border:0.8px solid #000; padding:4px 6px; vertical-align: top; text-align:left; }
+  .label { font-weight:700; display:block; text-align:left; }
+  .value { display:block; font-size:10px; text-align:center; margin-top:px; }
+
+  .terms { border-top:0.8px solid #000; padding:4px 6px; text-align:left; }
+  .terms .label { font-weight:700; }
+  .terms .value { font-size:9px; text-align:center; margin-top:2px; }
+
+  /* Items Table */
+  .items-table th, .items-table td { border:0.8px solid #000; padding:4px; }
+  .items-table th { text-align:center; font-weight:bold; font-size:10px; }
+  .items-table td { font-size:9.5px; }
+</style>
+
+<!-- HEADER TABLE -->
+<table class="main">
+  <tr>
+    <!-- LEFT SIDE -->
+    <td style="width:45%;" class="left-part">
+      <div class="section">
+        <span class="title">{{ doc.company }}</span><br>
+        {{ comp_addr.address_line1 if comp_addr and comp_addr.address_line1 else "" }}<br>
+        {{ comp_addr.address_line2 if comp_addr and comp_addr.address_line2 else "" }}<br>
+        {{ (comp_addr.city ~ "-" ~ comp_addr.pincode) if comp_addr and (comp_addr.city or comp_addr.pincode) else "" }}<br>
+        UDYAM REGN NO: {{ udyam }}<br>
+        CIN: {{ cin }}<br>
+        GSTIN/UIN: {{ company_gstin }}<br>
+        State Name: {{ comp_addr.state if comp_addr and comp_addr.state else "" }}<br>
+        E-Mail: {{ company_doc.get("email_id") or "" }}
+      </div>
+      <div class="section">
+        <span class="title">Consignee (Ship to)</span><br>
+        {{ doc.customer_name or "" }}<br>
+        {{ ship_addr.address_line1 if ship_addr and ship_addr.address_line1 else "" }}<br>
+        {{ ship_addr.address_line2 if ship_addr and ship_addr.address_line2 else "" }}<br>
+        {{ (ship_addr.city ~ "-" ~ ship_addr.pincode) if ship_addr and (ship_addr.city or ship_addr.pincode) else "" }}<br>
+        GSTIN/UIN: {{ ship_addr.get("gstin") if ship_addr else "" }}<br>
+        State Name: {{ ship_addr.state if ship_addr and ship_addr.state else "" }}
+      </div>
+      <div class="section">
+        <span class="title">Buyer (Bill to)</span><br>
+        {{ doc.customer_name or "" }}<br>
+        {{ bill_addr.address_line1 if bill_addr and bill_addr.address_line1 else "" }}<br>
+        {{ bill_addr.address_line2 if bill_addr and bill_addr.address_line2 else "" }}<br>
+        {{ (bill_addr.city ~ "-" ~ bill_addr.pincode) if bill_addr and (bill_addr.city or bill_addr.pincode) else "" }}<br>
+        GSTIN/UIN: {{ bill_addr.get("gstin") if bill_addr else "" }}<br>
+        State Name: {{ bill_addr.state if bill_addr and bill_addr.state else "" }}
+      </div>
+    </td>
+
+    <!-- RIGHT SIDE -->
+    <td style="width:55%; padding:0;">
+      <table class="grid">
+        <tr>
+          <td><span class="label">Invoice No :</span><span class="value">{{ doc.name or "" }}</span></td>
+          <td><span class="label">Dated :</span><span class="value">{{ frappe.utils.formatdate(doc.posting_date) if doc.posting_date else "" }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="label">Delivery Note:</span><span class="value">{{ doc.get("delivery_note") or "" }}</span></td>
+          <td><span class="label">Mode/Terms of Payment :</span><span class="value">{{ doc.get("payment_terms_template") or "" }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="label">Buyer's Order No :</span><span class="value">{{ doc.get("po_no") or "" }}</span></td>
+          <td><span class="label">Dated :</span><span class="value">{{ frappe.utils.formatdate(doc.get("po_date")) if doc.get("po_date") else "" }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="label">Dispatch Doc No :</span><span class="value">{{ doc.get("dispatch_document_no") or "" }}</span></td>
+          <td><span class="label">Delivery Note Date :</span><span class="value">{{ dn_date }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="label">Dispatched through :</span><span class="value">{{ doc.get("transporter_name") or doc.get("transporter") or "" }}</span></td>
+          <td><span class="label">Destination :</span><span class="value">{{ destination }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="label">Bill of Lading/LR-RR No:</span><span class="value">{{ doc.get("lr_no") or doc.get("eway_bill_no") or "" }}</span></td>
+          <td><span class="label">Motor Vehicle No :</span><span class="value">{{ vehicle_no or "" }}</span></td>
+        </tr>
+      </table>
+      <div class="terms">
+        <span class="label">Terms of Delivery :</span><br>
+        <span class="value">{{ doc.get("terms") or "" }}</span>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<!-- ITEMS TABLE -->
+<table class="items-table" style="margin-top:6px; border-collapse:collapse; width:100%;" border="1">
+  <thead>
+    <tr>
+      <th style="width:4%; background:none;">Sl No</th>
+      <th style="width:40%; background:none;">Description of Goods</th>
+      <th style="width:10%; background:none;">HSN/SAC</th>
+      <th style="width:10%; background:none;">Quantity</th>
+      <th style="width:10%; background:none;">Rate</th>
+      <th style="width:6%; background:none;">Per</th>
+      <th style="width:10%; background:none;">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set total_qty = 0 %}
+    {% set uom = "" %}
+    {% set total_amount = 0 %}
+    
+    {% for row in doc.items %}
+    <tr>
+      <td style="text-align:center;">{{ loop.index }}</td>
+      <td>{{ row.item_name }}</td>
+      <td style="text-align:center;">{{ row.gst_hsn_code or "" }}</td>
+      <td style="text-align:center;">{{ row.qty }} {{ row.uom }}</td>
+      <td style="text-align:right;">{{ row.rate }}</td>
+      <td style="text-align:center;">{{ row.uom }}</td>
+      <td style="text-align:right;">{{ row.amount }}</td>
+    </tr>
+    {% set total_qty = total_qty + row.qty %}
+    {% set total_amount = total_amount + row.amount %}
+    {% if not uom and row.uom %}{% set uom = row.uom %}{% endif %}
+    {% endfor %}
+
+    <!-- TOTAL ROW -->
+    <tr style="font-weight:bold;">
+      <td></td>
+      <td style="text-align:right;">Total</td>
+      <td></td>
+      <td style="text-align:center;">{{ total_qty }} {{ uom }}</td>
+      <td></td>
+      <td></td>
+      <td style="text-align:right;">{{ total_amount | round(2) }}</td>
+    </tr>
+
+    <!-- GST ROW -->
+    {% set tax_rate = 0.18 %}
+    {% set tax_amount = (total_amount * tax_rate) | round(2) %}
+    {% if ship_addr and ship_addr.state and "Karnataka" in ship_addr.state %}
+      <tr>
+        <td colspan="6" style="text-align:right; font-weight:bold;">CGST 9% + SGST 9%</td>
+        <td style="text-align:right;">{{ tax_amount }}</td>
+      </tr>
+    {% else %}
+      <tr>
+        <td colspan="6" style="text-align:right; font-weight:bold;">IGST 18%</td>
+        <td style="text-align:right;">{{ tax_amount }}</td>
+      </tr>
+    {% endif %}
+
+    <!-- ROUND OFF ROW -->
+    {% set total_with_tax = total_amount + tax_amount %}
+    {% set grand_total = total_with_tax | round(0) %}
+    {% set round_off = (grand_total - total_with_tax) | round(2) %}
+    <tr>
+      <td colspan="6" style="text-align:right; font-weight:bold;">Round Off</td>
+      <td style="text-align:right;">{{ round_off }}</td>
+    </tr>
+
+    <!-- GRAND TOTAL ROW -->
+    <tr style="font-weight:bold;">
+      <td colspan="6" style="text-align:right;">Grand Total</td>
+      <td style="text-align:right;">{{ grand_total }}</td>
+    </tr>
+
+    <!-- AMOUNT IN WORDS -->
+<tr>
+  <td colspan="7" style="border:0.8px solid #000; padding:6px; text-align:left; font-size:14px;">
+   <b> Amount Chargeable (in words):</b>
+    Indian Rupees {{ doc.in_words or "" }} Only
+  </td>
+</tr>
+
+
+<!-- HSN/SAC TAX BREAKUP TABLE -->
+<table class="items-table" style="margin-top:0px; text-align:center; border-collapse:collapse; width:100%; border:1px solid #000;" border="1">
+  <thead>
+    <tr>
+      <td rowspan="2" style="width:55%; background:none;">HSN/SAC</td>
+      <td rowspan="2" style="width:12%; background:none;">Taxable Value</td>
+      {% if ship_addr and ship_addr.state and "Karnataka" in ship_addr.state %}
+        <td colspan="2" style="width:20%; background:none;">CGST</td>
+        <td colspan="2" style="width:20%; background:none;">SGST</td>
+      {% else %}
+        <td colspan="2" style="width:20%; background:none;">IGST</td>
+      {% endif %}
+      <td rowspan="2" style="width:35%; background:none;">Total Tax Amount</td>
+    </tr>
+    <tr>
+      {% if ship_addr and ship_addr.state and "Karnataka" in ship_addr.state %}
+        <td style="background:none;">Rate</td>
+        <td style="background:none;">Amount</td>
+        <td style="background:none;">Rate</td>
+        <td style="background:none;">Amount</td>
+      {% else %}
+        <td style="background:none;">Rate</td>
+        <td style="background:none;">Amount</td>
+      {% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% set taxable_value = total_amount | round(2) %}
+    {% if ship_addr and ship_addr.state and "Karnataka" in ship_addr.state %}
+      {% set cgst_rate = 9 %}
+      {% set sgst_rate = 9 %}
+      {% set cgst_amount = (taxable_value * cgst_rate / 100) | round(2) %}
+      {% set sgst_amount = (taxable_value * sgst_rate / 100) | round(2) %}
+      {% set total_tax = cgst_amount + sgst_amount %}
+      <tr>
+        <td style="text-align:left;">{{ doc.items[0].gst_hsn_code or "" }}</td>
+        <td style="text-align:right;">{{ taxable_value }}</td>
+        <td>{{ cgst_rate }}%</td>
+        <td style="text-align:right;">{{ cgst_amount }}</td>
+        <td>{{ sgst_rate }}%</td>
+        <td style="text-align:right;">{{ sgst_amount }}</td>
+        <td style="text-align:right;">{{ total_tax }}</td>
+      </tr>
+      <tr style="font-weight:bold;">
+        <td style="text-align:right;">Total</td>
+        <td style="text-align:right;">{{ taxable_value }}</td>
+        <td></td>
+        <td style="text-align:right;">{{ cgst_amount }}</td>
+        <td></td>
+        <td style="text-align:right;">{{ sgst_amount }}</td>
+        <td style="text-align:right;">{{ total_tax }}</td>
+      </tr>
+    {% else %}
+      {% set igst_rate = 18 %}
+      {% set igst_amount = (taxable_value * igst_rate / 100) | round(2) %}
+      <tr>
+        <td style="text-align:left;">{{ doc.items[0].gst_hsn_code or "" }}</td>
+        <td style="text-align:right;">{{ taxable_value }}</td>
+        <td>{{ igst_rate }}%</td>
+        <td style="text-align:right;">{{ igst_amount }}</td>
+        <td style="text-align:right;">{{ igst_amount }}</td>
+      </tr>
+      <tr style="font-weight:bold;">
+        <td style="text-align:right;">Total</td>
+        <td style="text-align:right;">{{ taxable_value }}</td>
+        <td></td>
+        <td style="text-align:right;">{{ igst_amount }}</td>
+        <td style="text-align:right;">{{ igst_amount }}</td>
+      </tr>
+    {% endif %}
+  </tbody>
+</table>
+<!-- TAX AMOUNT IN WORDS -->
+<table style="width:100%; border-collapse:collapse; border:1px solid #000; margin-top:-1px;font-size:14px;" border="1">
+  <tr>
+    <td style="padding:4px; text-align:left;">
+      <b>Tax Amount (in words):</b> Indian Rupees {{ doc.in_words or "" }} Only
+    </td>
+  </tr>
+</table>
+
+<!-- COMPANY BANK DETAILS -->
+<table style="width:100%; border-collapse:collapse; border:1px solid #000; margin-top:-1px; text-align:left;" border="1">
+  <tr>
+    <td style="padding:6px; text-align:rightt; font-size:12px;">
+      <b>Company's Bank Details</b><br>
+      A/c Holder's Name : <b>TECH SPHERE ENGINEERING PRIVATE LIMITED</b><br>
+      Bank Name : <b>Indusind Bank</b><br>
+      A/c No. : <b>259480823200</b><br>
+      Branch & IFS Code : <b>J P Nagar & INDB0000354</b>
+    </td>
+  </tr>
+</table>
+
+<!-- DECLARATION + SIGNATURE -->
+<table style="width:100%; border-collapse:collapse; border:1px solid #000; margin-top:-1px;" border="1">
+  <tr>
+    <td style="width:60%; padding:6px; text-align:left; font-size:12px;">
+      <u><b>Declaration</b></u><br>
+      We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
+    </td>
+    <td style="width:40%; padding:6px; text-align:center; font-size:12px; vertical-align:bottom;">
+      for <b>TECH SPHERE ENGINEERING PVT LTD</b><br><br><br>
+      Authorised Signatory
+    </td>
+  </tr>
+</table>

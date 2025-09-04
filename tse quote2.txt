@@ -1,0 +1,231 @@
+<style>
+  body, table, th, td, h2 {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 12px !important;
+    color: #000;
+  }
+  .center { text-align: center; }
+  .bold { font-weight: bold; }
+  table {
+    width: 100%;
+    border-collapse: collapse; /* collapse borders for single border */
+  }
+  .outer-table {
+    width: 112.8%; /* full width */
+    margin-left: -5.5%;
+    border: 1px solid #000; /* border around entire table */
+    table-layout: fixed; /* fixed column widths */
+  }
+  .outer-table td, .outer-table th {
+    border: 1px solid #000; /* cell borders */
+    padding: 6px;
+    vertical-align: top;
+  }
+  .items-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid #000;
+  }
+  .items-table th, .items-table td {
+    border: 1px solid #000;
+    padding: 6px;
+    word-wrap: break-word; /* break long words if needed */
+  }
+  h2 {
+    margin: 2px 0 8px 0;
+    letter-spacing: 1px;
+  }
+  .items-table tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+  }
+  tfoot td {
+    font-weight: bold;
+    background-color: #f1f1f1;
+  }
+</style>
+
+<div>
+  {{ letter_head }}
+</div>
+
+<div class="center" style="margin-top:5px;">
+  <h2><b>QUOTATION</b></h2>
+</div>
+
+<table class="outer-table">
+  <!-- ROW 1: Company & Consignee -->
+  <tr>
+    <!-- LEFT: Company -->
+    <td style="width: 55%;">
+      <b>Tech Sphere Engineering Pvt Ltd</b><br>
+      Sy.no 85/1, Byandahalli, Kadabagere post,<br>
+      Dasanapura Hobli,<br>
+      Bangalore-562130.
+      <div style="height:6px;"></div>
+      <b>GST:</b> 29AAFCT6556J1ZQ
+      <div style="height:6px;"></div>
+      <b>Mob:</b> 9480823203
+      <div style="height:6px;"></div>
+      <b>Quotation number:</b> {{ doc.name }}
+      <div style="height:6px;"></div>
+      <b>Date:</b> {{ frappe.format(doc.transaction_date, {"fieldtype":"Date"}) }}
+    </td>
+    <!-- RIGHT: Consignee -->
+    <td style="width: 45%;">
+      <b>Consignee:</b><br>
+      {{ doc.customer_name or "" }}<br>
+      {% if doc.customer_address %}
+        {% set addr = frappe.get_doc("Address", doc.customer_address) %}
+        {{ addr.address_line1 or "" }}<br>
+        {% if addr.address_line2 %}{{ addr.address_line2 }}<br>{% endif %}
+        {{ addr.city or "" }}{% if addr.pincode %} - {{ addr.pincode }}{% endif %}<br>
+        {{ addr.state or "" }}
+        <div style="height:6px;"></div>
+        {% if addr.gstin %}
+          <b>GST:</b> {{ addr.gstin }}
+          <div style="height:6px;"></div>
+        {% endif %}
+      {% else %}
+        {{ doc.shipping_address_name or "" }}<br>
+        <div style="height:6px;"></div>
+      {% endif %}
+      <b>Kind Attn:</b> {{ doc.contact_person or "" }}
+      <div style="height:6px;"></div>
+      <b>Your Ref:</b>
+      {% if doc.po_no %}
+        {{ doc.po_no }}
+      {% elif doc.enquiry_no %}
+        {{ doc.enquiry_no }}
+      {% endif %}
+    </td>
+  </tr>
+
+  <!-- ROW 2: Items Table -->
+  <tr>
+    <td colspan="2" style="padding:0;">
+      <table class="items-table">
+        <!-- HEADER -->
+        <thead style="background-color: #cce6ff;">
+          <tr>
+            <th rowspan="2" style="width:5%; text-align:center;">Sr.no</th>
+            <th rowspan="2" style="width:12%; text-align:center;">Item Code</th>
+            <th rowspan="2" style="width:28%; text-align:center;">Description of Goods</th>
+            <th rowspan="2" style="width:10%; text-align:center;">HSN / SAC</th>
+            <th rowspan="2" style="width:5%; text-align:center;">Unit</th>
+            <th rowspan="2" style="width:5%; text-align:center;">Qty</th>
+            <th rowspan="2" style="width:10%; text-align:center;">Unit Price ₹</th>
+            <th rowspan="2" style="width:8%; text-align:center;">Discount ₹</th>
+            <th rowspan="2" style="width:10%; text-align:center;">Taxable Amount ₹</th>
+
+            {% set comp_gstin = frappe.db.get_value("Company", doc.company, "gstin") %}
+            {% set comp_state_code = comp_gstin[:2] if comp_gstin else "" %}
+            {% set cust_gstin = addr.gstin if addr and addr.gstin else "" %}
+            {% set cust_state_code = cust_gstin[:2] if cust_gstin else "" %}
+
+            {% if comp_state_code == cust_state_code %}
+              <th colspan="2" style="width:12%; text-align:center;">CGST</th>
+              <th colspan="2" style="width:12%; text-align:center;">SGST</th>
+            {% else %}
+              <th colspan="2" style="width:15%; text-align:center;">IGST</th>
+            {% endif %}
+          </tr>
+          <tr>
+            {% if comp_state_code == cust_state_code %}
+              <th style="width:6%; text-align:center;">Rate (%)</th>
+              <th style="width:6%; text-align:center;">Amount ₹</th>
+              <th style="width:6%; text-align:center;">Rate (%)</th>
+              <th style="width:6%; text-align:center;">Amount ₹</th>
+            {% else %}
+              <th style="width:7%; text-align:center;">Rate (%)</th>
+              <th style="width:8%; text-align:center;">Amount ₹</th>
+            {% endif %}
+          </tr>
+        </thead>
+
+        <!-- BODY -->
+        <tbody>
+          {% set ns = namespace(total_discount=0) %}
+          {% for row in doc.items %}
+            {% set ns.total_discount = ns.total_discount + (row.discount_amount or 0) %}
+          <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td style="text-align:center;">{{ row.item_code or "" }}</td>
+            <td>{{ row.item_name }}</td>
+            <td style="text-align:center;">{{ row.gst_hsn_code or "" }}</td>
+            <td style="text-align:center;">{{ row.uom or "" }}</td>
+            <td style="text-align:center;">{{ row.qty }}</td>
+            <td style="text-align:right;">{{ frappe.format_value(row.rate, {"fieldtype": "Float"}) }}</td>
+            <td style="text-align:right;">{{ frappe.format_value(row.discount_amount or 0, {"fieldtype":"Float"}) }}</td>
+            <td style="text-align:right;">{{ frappe.format_value(row.amount, {"fieldtype": "Float"}) }}</td>
+
+            {% if comp_state_code == cust_state_code %}
+              <td style="text-align:center;">9%</td>
+              <td style="text-align:right;">{{ frappe.format_value(row.amount * 0.09, {"fieldtype":"Float"}) }}</td>
+              <td style="text-align:center;">9%</td>
+              <td style="text-align:right;">{{ frappe.format_value(row.amount * 0.09, {"fieldtype":"Float"}) }}</td>
+            {% else %}
+              <td style="text-align:center;">18%</td>
+              <td style="text-align:right;">{{ frappe.format_value(row.amount * 0.18, {"fieldtype":"Float"}) }}</td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+
+        <!-- FOOTER -->
+        <tfoot>
+          <tr>
+            <td colspan="7" style="text-align:right;">Total:</td>
+            <td style="text-align:right;">{{ frappe.format_value(ns.total_discount, {"fieldtype": "Float"}) }}</td>
+            <td style="text-align:right;">{{ frappe.format_value(doc.total, {"fieldtype": "Float"}) }}</td>
+            {% if comp_state_code == cust_state_code %}
+              <td colspan="4" style="text-align:right;">{{ frappe.format_value(doc.total_taxes_and_charges, {"fieldtype": "Float"}) }}</td>
+            {% else %}
+              <td colspan="2" style="text-align:right;">{{ frappe.format_value(doc.total_taxes_and_charges, {"fieldtype": "Float"}) }}</td>
+            {% endif %}
+          </tr>
+          <tr>
+            <td colspan="8" style="text-align:right;">Total Discount:</td>
+            <td colspan="5" style="text-align:right;">{{ frappe.format_value(ns.total_discount, {"fieldtype":"Float"}) }}</td>
+          </tr>
+          <tr>
+            <td colspan="8" style="text-align:right;">Grand Total Inclusive of GST (After Discount):</td>
+            <td colspan="5" style="text-align:right;">
+              {{ frappe.format_value((doc.total - ns.total_discount) + doc.total_taxes_and_charges, {"fieldtype":"Float"}) }}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </td>
+  </tr>
+
+  <!-- ROW 3: Terms -->
+  <tr>
+    <td style="width:70%; font-size:12px; line-height:1.3; border-right:none; padding-top:5px;">
+      <b><u>Terms and Conditions</u></b>
+      {% if doc.terms %}
+        <div style="margin-top:18px;">
+            {{ doc.terms | safe }}
+        </div>
+      {% endif %}
+    </td>
+    <td style="width:30%; text-align:center; vertical-align:bottom; border-left:none; font-size:12px; padding-top:20px;">
+      <div style="margin-top:40px;">
+        <b>For Tech Sphere Engineering Pvt Ltd</b>,<br><br><br>
+        Authorised Signatory
+      </div>
+    </td>
+  </tr>
+</table>
+
+<!-- FOOTER WITH HORIZONTAL LINE -->
+<div id="footer-html" style="font-size:10px; text-align:center; line-height:1.5; margin-top:12px;">
+  <hr style="border:1px solid #000; margin-bottom:6px;">
+  <div>
+    <strong>Factory:</strong> Sy.no 85/1, Byandahalli,Kadabagere Post, Dasanapura Hobli,Bangalore North Dist 562130 &nbsp;&nbsp; | &nbsp;&nbsp;
+    <strong>Ph:</strong> 9480823203
+  </div>
+  <div>
+    <strong>GSTIN:</strong> 29AAFCT6556J1ZQ &nbsp;&nbsp; | &nbsp;&nbsp; 
+    <strong>CIN no:</strong> U31900KA2016PTC086475
+  </div>
+</div>

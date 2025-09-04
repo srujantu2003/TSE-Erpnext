@@ -1,0 +1,118 @@
+<div style="font-family: Arial, sans-serif; font-size: 12px; color: #000;">
+
+  {{ letter_head or '' }}
+
+  <!-- Black line separator -->
+  <hr style="border: 2px solid #000; margin: 5px 0;">
+
+  <!-- Title -->
+  <div style="text-align: center; font-size: 16px; font-weight: bold; margin: 5px 0; text-transform: uppercase;">
+    DELIVERY NOTE
+  </div>
+
+  <!-- Top Table -->
+  <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; margin-bottom: 0;">
+    <tr>
+      <!-- Left: Billing Address -->
+      <td style="width: 55%; border: 1px solid #000; padding: 6px; vertical-align: top;">
+        {% if doc.customer_address %}
+          {% set bill_addr = frappe.get_doc("Address", doc.customer_address) %}
+          <b>{{ doc.customer_name or "" }}</b><br>
+          {{ bill_addr.address_line1 or "" }}<br>
+          {% if bill_addr.address_line2 %}{{ bill_addr.address_line2 }}<br>{% endif %}
+          {{ bill_addr.city or "" }}{% if bill_addr.pincode %} - {{ bill_addr.pincode }}{% endif %}<br>
+          {{ bill_addr.state or "" }}<br><br>
+          {% if bill_addr.gstin or bill_addr.gst_number %}
+            <b>GSTIN:</b> {{ bill_addr.gstin or bill_addr.gst_number }}
+          {% else %}
+            <b>GSTIN:</b> -
+          {% endif %}
+        {% endif %}
+      </td>
+
+      <!-- Right: Delivery Info -->
+      <td style="width: 45%; border: 1px solid #000; padding: 6px; vertical-align: top; line-height: 1.8;">
+        <b>Delivery Note No:</b> {{ doc.name }}<br>
+        <b>Date:</b> {{ frappe.format_value(doc.posting_date, {"fieldtype":"Date"}) }}<br>
+        {% if doc.posting_time %}<b>Posting Time:</b> {{ frappe.format_value(doc.posting_time, {"fieldtype":"Time"}) }}<br>{% endif %}
+        {% if doc.vehicle_no %}<b>Vehicle No:</b> {{ doc.vehicle_no }}{% endif %}
+
+        <hr style="border: 0; border-top: 1px solid #000; margin: 6px 0;">
+
+        {% if doc.ewaybill or doc.ewaybill_number %}
+          <b>E-Way Bill:</b> {{ doc.ewaybill or doc.ewaybill_number }}
+        {% else %}
+          <b>E-Way Bill:</b> -
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+
+  <!-- Items Table with Extended Height -->
+  <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; border-top: none; table-layout: fixed;" cellpadding="4">
+    <thead>
+        <tr>
+            <th style="border: 1px solid #000; text-align: center; width: 5%; background-color: #d9eaf7 !important;">Sl No</th>
+            <th style="border: 1px solid #000; width: 50%; background-color: #d9eaf7 !important;">Description</th>
+            <th style="border: 1px solid #000; text-align: center; width: 10%; background-color: #d9eaf7 !important;">UOM</th>
+            <th style="border: 1px solid #000; text-align: right; width: 10%; background-color: #d9eaf7 !important;">Qty</th>
+            <th style="border: 1px solid #000; text-align: right; width: 10%; background-color: #d9eaf7 !important;">Kg</th>
+            <th style="border: 1px solid #000; text-align: right; width: 15%; background-color: #d9eaf7 !important;">Total Kg</th>
+        </tr>
+    </thead>
+
+    <tbody>
+      {% for item in doc.items %}
+      <tr>
+        <td style="border-left: 1px solid #000; border-right: 1px solid #000; text-align: center;">{{ loop.index }}</td>
+        <td style="border-right: 1px solid #000;">{{ item.item_name or item.description }}</td>
+        <td style="border-right: 1px solid #000; text-align: center;">{{ item.uom or item.stock_uom }}</td>
+        <td style="border-right: 1px solid #000; text-align: right;">{{ frappe.format_value(item.qty, {"fieldtype":"Float"}) }}</td>
+        <td style="border-right: 1px solid #000; text-align: right;">
+          {% if item.weight_per_unit %}{{ frappe.format_value(item.weight_per_unit, {"fieldtype":"Float"}) }}{% else %}0{% endif %}
+        </td>
+        <td style="border-right: 1px solid #000; text-align: right;">
+          {% if item.weight_per_unit %}
+            {{ frappe.format_value(item.weight_per_unit * item.qty, {"fieldtype":"Float"}) }}
+          {% else %}
+            {{ frappe.format_value(0, {"fieldtype":"Float"}) }}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+
+      <!-- Empty rows to extend table height -->
+      {% set min_rows = 17 %}
+      {% for i in range(min_rows - doc.items|length) %}
+      <tr>
+        <td style="border-left: 1px solid #000; border-right: 1px solid #000;">&nbsp;</td>
+        <td style="border-right: 1px solid #000;"></td>
+        <td style="border-right: 1px solid #000;"></td>
+        <td style="border-right: 1px solid #000;"></td>
+        <td style="border-right: 1px solid #000;"></td>
+        <td style="border-right: 1px solid #000;"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- Note Section -->
+  <div style="border: 1px solid #000; border-top: none; padding: 8px;">
+    <p style="margin: 2px 0; font-weight: bold;">Approx Value: ₹ {{ frappe.format_value(doc.total, {"fieldtype":"Currency"}) }}</p>
+    <p style="margin: 6px 0; font-weight: bold;">NOTE: Please mention our DC Number in your Invoice After Jobwork.</p>
+    <p style="margin: 10px 0; font-size: 15px; font-weight: bold;">For Tech Sphere Engineering Pvt Ltd.,</p>
+  </div>
+
+  <!-- Signature Section -->
+  <table style="width: 100%; border-collapse: collapse; border-top: none;">
+    <tr>
+      <td style="margin: 10px 0; width: 50%; text-align: left; font-weight: bold; padding: 8px;">
+        Receiver’s Signature
+      </td>
+      <td style="width: 50%; text-align: right; font-weight: bold; padding: 8px;">
+        Authorised Signatory
+      </td>
+    </tr>
+  </table>
+
+</div>
